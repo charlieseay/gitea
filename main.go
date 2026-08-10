@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -7,19 +8,38 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
+// Permissions represents the configurable permissions for a GitHub Actions automatic token.
+type Permissions struct {
+	Actions            string `json:"actions,omitempty"`
+	Checks             string `json:"checks,omitempty"`
+	Contents           string `json:"contents,omitempty"`
+	Deployments        string `json:"deployments,omitempty"`
+	IDToken            string `json:"id-token,omitempty"`
+	Issues             string `json:"issues,omitempty"`
+	Metadata           string `json:"metadata,omitempty"`
+	Packages           string `json:"packages,omitempty"`
+	Pages              string `json:"pages,omitempty"`
+	PullRequests       string `json:"pull-requests,omitempty"`
+	RepositoryProjects string `json:"repository-projects,omitempty"`
+	SecurityEvents     string `json:"security-events,omitempty"`
+	Statuses           string `json:"statuses,omitempty"`
+}
+
 // Token represents a GitHub App installation token.
 type Token struct {
-	Token     string    `json:"token"`
-	ExpiresAt time.Time `json:"expires_at"`
+	Token       string      `json:"token"`
+	ExpiresAt   time.Time   `json:"expires_at"`
+	Permissions Permissions `json:"permissions,omitempty"`
 }
 
 // TokenCache manages the caching and synchronized retrieval of GitHub App installation tokens.
 type TokenCache struct {
-	mu        sync.RWMutex
-	token     *Token
-	sfGroup   singleflight.Group
-	buffer    time.Duration
-	fetchFunc func() (*Token, error)
+	mu          sync.RWMutex
+	token       *Token
+	sfGroup     singleflight.Group
+	buffer      time.Duration
+	fetchFunc   func() (*Token, error)
+	permissions *Permissions
 }
 
 // NewTokenCache creates a new TokenCache with a specified buffer and fetch function.
@@ -27,6 +47,15 @@ func NewTokenCache(buffer time.Duration, fetchFunc func() (*Token, error)) *Toke
 	return &TokenCache{
 		buffer:    buffer,
 		fetchFunc: fetchFunc,
+	}
+}
+
+// NewTokenCacheWithPermissions creates a new TokenCache with a specified buffer, fetch function, and permissions.
+func NewTokenCacheWithPermissions(buffer time.Duration, fetchFunc func() (*Token, error), permissions *Permissions) *TokenCache {
+	return &TokenCache{
+		buffer:      buffer,
+		fetchFunc:   fetchFunc,
+		permissions: permissions,
 	}
 }
 
@@ -58,6 +87,11 @@ func (c *TokenCache) GetToken() (string, error) {
 			return nil, err
 		}
 
+		// Apply configured permissions if set
+		if c.permissions != nil {
+			freshToken.Permissions = *c.permissions
+		}
+
 		// Update the cache with write lock
 		c.mu.Lock()
 		c.token = freshToken
@@ -70,6 +104,17 @@ func (c *TokenCache) GetToken() (string, error) {
 		return "", err
 	}
 	return val.(string), nil
+}
+
+// GetPermissions returns the permissions of the currently cached token.
+func (c *TokenCache) GetPermissions() *Permissions {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if c.token == nil {
+		return nil
+	}
+	perms := c.token.Permissions
+	return &perms
 }
 
 func main() {
