@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -70,6 +71,25 @@ func (c *TokenCache) GetToken() (string, error) {
 		return "", err
 	}
 	return val.(string), nil
+}
+
+// ParseSubgroupPath parses a Gitea subgroup path and returns the individual components.
+// Supports nested subgroups separated by "/" (e.g., "group/subgroup/repo").
+func ParseSubgroupPath(path string) []string {
+	parts := strings.Split(path, "/")
+	result := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			result = append(result, p)
+		}
+	}
+	return result
+}
+
+// IsSubgroupPath returns true if the given path contains subgroups (more than one component).
+func IsSubgroupPath(path string) bool {
+	return len(ParseSubgroupPath(path)) > 1
 }
 
 func main() {
