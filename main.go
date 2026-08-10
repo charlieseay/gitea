@@ -72,5 +72,57 @@ func (c *TokenCache) GetToken() (string, error) {
 	return val.(string), nil
 }
 
+// ParseSubgroups parses a Gitea group path that may contain subgroups.
+// Gitea supports nested groups/organizations separated by "/".
+// For example: "org/subgroup/subsubgroup" returns ["org", "subgroup", "subsubgroup"].
+func ParseSubgroups(groupPath string) []string {
+	if groupPath == "" {
+		return []string{}
+	}
+	parts := []string{}
+	current := ""
+	for i := 0; i < len(groupPath); i++ {
+		if groupPath[i] == '/' {
+			if current != "" {
+				parts = append(parts, current)
+				current = ""
+			}
+		} else {
+			current += string(groupPath[i])
+		}
+	}
+	if current != "" {
+		parts = append(parts, current)
+	}
+	return parts
+}
+
+// GetTopLevelGroup returns the top-level organization/group from a potentially nested group path.
+// For example: "org/subgroup/repo" returns "org".
+func GetTopLevelGroup(groupPath string) string {
+	parts := ParseSubgroups(groupPath)
+	if len(parts) == 0 {
+		return ""
+	}
+	return parts[0]
+}
+
+// GetSubgroupPath returns the subgroup path (everything after the top-level group).
+// For example: "org/subgroup/subsubgroup" returns "subgroup/subsubgroup".
+func GetSubgroupPath(groupPath string) string {
+	parts := ParseSubgroups(groupPath)
+	if len(parts) <= 1 {
+		return ""
+	}
+	result := ""
+	for i := 1; i < len(parts); i++ {
+		if i > 1 {
+			result += "/"
+		}
+		result += parts[i]
+	}
+	return result
+}
+
 func main() {
 }
