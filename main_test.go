@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -119,5 +120,124 @@ func TestTokenCacheConcurrency(t *testing.T) {
 	// but definitely not 50+ calls.
 	if finalCallCount < 2 || finalCallCount > 4 {
 		t.Errorf("Expected between 2 and 4 API calls, got %d", finalCallCount)
+	}
+}
+
+func TestParseSubgroupPath(t *testing.T) {
+	tests := []struct {
+		name           string
+		fullPath       string
+		expectedGroups []string
+		expectedRepo   string
+	}{
+		{
+			name:           "empty path",
+			fullPath:       "",
+			expectedGroups: nil,
+			expectedRepo:   "",
+		},
+		{
+			name:           "repo only",
+			fullPath:       "myrepo",
+			expectedGroups: nil,
+			expectedRepo:   "myrepo",
+		},
+		{
+			name:           "group and repo",
+			fullPath:       "mygroup/myrepo",
+			expectedGroups: []string{"mygroup"},
+			expectedRepo:   "myrepo",
+		},
+		{
+			name:           "group subgroup and repo",
+			fullPath:       "mygroup/subgroup/myrepo",
+			expectedGroups: []string{"mygroup", "subgroup"},
+			expectedRepo:   "myrepo",
+		},
+		{
+			name:           "deep subgroups",
+			fullPath:       "a/b/c/d/repo",
+			expectedGroups: []string{"a", "b", "c", "d"},
+			expectedRepo:   "repo",
+		},
+		{
+			name:           "trailing slash ignored",
+			fullPath:       "group/repo/",
+			expectedGroups: []string{"group"},
+			expectedRepo:   "repo",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			groups, repo := ParseSubgroupPath(tt.fullPath)
+			if repo != tt.expectedRepo {
+				t.Errorf("expected repo %q, got %q", tt.expectedRepo, repo)
+			}
+			if len(groups) != len(tt.expectedGroups) {
+				t.Errorf("expected groups %v, got %v", tt.expectedGroups, groups)
+				return
+			}
+			for i, g := range groups {
+				if g != tt.expectedGroups[i] {
+					t.Errorf("expected group[%d] = %q, got %q", i, tt.expectedGroups[i], g)
+				}
+			}
+		})
+	}
+}
+
+func TestBuildSubgroupURL(t *testing.T) {
+	tests := []struct {
+		name        string
+		baseURL     string
+		orgPath     string
+		repoName    string
+		expectedURL string
+	}{
+		{
+			name:        "simple group and repo",
+			baseURL:     "https://gitea.example.com",
+			orgPath:     "mygroup",
+			repoName:    "myrepo",
+			expectedURL: "https://gitea.example.com/mygroup/myrepo",
+		},
+		{
+			name:        "subgroup path",
+			baseURL:     "https://gitea.example.com",
+			orgPath:     "mygroup/subgroup",
+			repoName:    "myrepo",
+			expectedURL: "https://gitea.example.com/mygroup/subgroup/myrepo",
+		},
+		{
+			name:        "trailing slash in baseURL",
+			baseURL:     "https://gitea.example.com/",
+			orgPath:     "mygroup",
+			repoName:    "myrepo",
+			expectedURL: "https://gitea.example.com/mygroup/myrepo",
+		},
+		{
+			name:        "empty orgPath",
+			baseURL:     "https://gitea.example.com",
+			orgPath:     "",
+			repoName:    "myrepo",
+			expectedURL: "https://gitea.example.com/myrepo",
+		},
+		{
+			name:        "empty repoName",
+			baseURL:     "https://gitea.example.com",
+			orgPath:     "mygroup",
+			repoName:    "",
+			expectedURL: "https://gitea.example.com/mygroup",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := BuildSubgroupURL(tt.baseURL, tt.orgPath, tt.repoName)
+			if got != tt.expectedURL {
+				t.Errorf("expected %q, got %q", tt.expectedURL, got)
+			}
+		})
 	}
 }

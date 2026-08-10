@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -70,6 +71,67 @@ func (c *TokenCache) GetToken() (string, error) {
 		return "", err
 	}
 	return val.(string), nil
+}
+
+// ParseSubgroupPath parses a Gitea group path that may contain subgroups.
+// For example, "group/subgroup/repo" returns ["group", "subgroup"] as groups
+// and "repo" as the repository name.
+// This supports Gitea's subgroup feature (issue #1872).
+func ParseSubgroupPath(fullPath string) (groups []string, repo string) {
+	if fullPath == "" {
+		return nil, ""
+	}
+
+	parts := splitPath(fullPath)
+	if len(parts) == 0 {
+		return nil, ""
+	}
+	if len(parts) == 1 {
+		return nil, parts[0]
+	}
+
+	// Last element is the repo, everything before is groups/subgroups
+	groups = parts[:len(parts)-1]
+	repo = parts[len(parts)-1]
+	return groups, repo
+}
+
+// splitPath splits a path by "/" separator, filtering empty parts.
+func splitPath(path string) []string {
+	var parts []string
+	start := 0
+	for i := 0; i <= len(path); i++ {
+		if i == len(path) || path[i] == '/' {
+			if i > start {
+				parts = append(parts, path[start:i])
+			}
+			start = i + 1
+		}
+	}
+	return parts
+}
+
+// BuildSubgroupURL constructs a Gitea API URL that supports subgroups.
+// baseURL is the Gitea instance URL, orgPath may contain nested subgroups,
+// and repoName is the repository name.
+func BuildSubgroupURL(baseURL, orgPath, repoName string) string {
+	if baseURL == "" {
+		return ""
+	}
+	// Trim trailing slash from baseURL
+	for len(baseURL) > 0 && baseURL[len(baseURL)-1] == '/' {
+		baseURL = baseURL[:len(baseURL)-1]
+	}
+	if orgPath == "" && repoName == "" {
+		return baseURL
+	}
+	if orgPath == "" {
+		return baseURL + "/" + repoName
+	}
+	if repoName == "" {
+		return baseURL + "/" + orgPath
+	}
+	return baseURL + "/" + orgPath + "/" + repoName
 }
 
 func main() {
