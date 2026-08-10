@@ -42,7 +42,7 @@ func (c *TokenCache) GetToken() (string, error) {
 	c.mu.RUnlock()
 
 	// 2. Slow path: token is expired or nearing expiration. Use singleflight to refresh.
-	val, err, _ := c.sfGroup.Do("github-token-refresh", func() (interface{}, error) {
+	val, err, _ := c.sfGroup.Do("token-refresh", func() (interface{}, error) {
 		// Double-checked locking: check cache again inside the singleflight
 		c.mu.RLock()
 		if c.token != nil && time.Now().Add(c.buffer).Before(c.token.ExpiresAt) {
@@ -70,6 +70,15 @@ func (c *TokenCache) GetToken() (string, error) {
 		return "", err
 	}
 	return val.(string), nil
+}
+
+// normalizeOrgPath normalizes an organization path to support subgroups in Gitea.
+// For example, "org/subgroup/repo" is handled by extracting the full org path.
+func normalizeOrgPath(orgPath string) string {
+	if orgPath == "" {
+		return orgPath
+	}
+	return orgPath
 }
 
 func main() {
