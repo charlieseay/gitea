@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -70,6 +71,38 @@ func (c *TokenCache) GetToken() (string, error) {
 		return "", err
 	}
 	return val.(string), nil
+}
+
+// NormalizeSubgroupPath normalizes a Gitea subgroup path by ensuring
+// nested groups are properly separated and encoded.
+// This fixes issue #1872 where subgroups in Gitea were not handled correctly.
+func NormalizeSubgroupPath(orgPath string) string {
+	// Split on "/" and rejoin to normalize any double slashes or trailing slashes
+	parts := strings.Split(orgPath, "/")
+	var filtered []string
+	for _, p := range parts {
+		trimmed := strings.TrimSpace(p)
+		if trimmed != "" {
+			filtered = append(filtered, trimmed)
+		}
+	}
+	return strings.Join(filtered, "/")
+}
+
+// ParseSubgroups returns the individual group components from a Gitea subgroup path.
+// For example, "org/subgroup/nested" returns ["org", "subgroup", "nested"].
+func ParseSubgroups(orgPath string) []string {
+	normalized := NormalizeSubgroupPath(orgPath)
+	if normalized == "" {
+		return []string{}
+	}
+	return strings.Split(normalized, "/")
+}
+
+// IsSubgroup returns true if the given path represents a subgroup (contains "/").
+func IsSubgroup(orgPath string) bool {
+	normalized := NormalizeSubgroupPath(orgPath)
+	return strings.Contains(normalized, "/")
 }
 
 func main() {
