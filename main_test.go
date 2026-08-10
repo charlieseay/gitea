@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -120,4 +121,87 @@ func TestTokenCacheConcurrency(t *testing.T) {
 	if finalCallCount < 2 || finalCallCount > 4 {
 		t.Errorf("Expected between 2 and 4 API calls, got %d", finalCallCount)
 	}
+}
+
+func TestPermissionsConfiguration(t *testing.T) {
+	fetchFunc := func() (*Token, error) {
+		return &Token{
+			Token:     "test-token",
+			ExpiresAt: time.Now().Add(1 * time.Hour),
+		}, nil
+	}
+
+	t.Run("NewTokenCacheWithConfig sets permissions", func(t *testing.T) {
+		perms := &Permissions{
+			Contents:     "read",
+			PullRequests: "write",
+			Issues:       "none",
+		}
+		cfg := TokenCacheConfig{
+			Buffer:      50 * time.Millisecond,
+			Permissions: perms,
+		}
+		cache := NewTokenCacheWithConfig(cfg, fetchFunc)
+
+		got := cache.GetPermissions()
+		if got == nil {
+			t.Fatal("Expected permissions to be set, got nil")
+		}
+		if got.Contents != "read" {
+			t.Errorf("Expected Contents='read', got '%s'", got.Contents)
+		}
+		if got.PullRequests != "write" {
+			t.Errorf("Expected PullRequests='write', got '%s'", got.PullRequests)
+		}
+		if got.Issues != "none" {
+			t.Errorf("Expected Issues='none', got '%s'", got.Issues)
+		}
+	})
+
+	t.Run("SetPermissions updates and invalidates cache", func(t *testing.T) {
+		cache := NewTokenCache(50*time.Millisecond, fetchFunc)
+
+		// Get a token to populate cache
+		_, err := cache.GetToken()
+		if err != nil {
+			t.Fatalf("Failed to get token: %v", err)
+		}
+
+		// Verify token is cached
+		cache.mu.RLock()
+		if cache.token == nil {
+			t.Fatal("Expected token to be cached")
+		}
+		cache.mu.RUnlock()
+
+		// Update permissions - should invalidate cache
+		newPerms := &Permissions{
+			Contents: "write",
+			Actions:  "read",
+		}
+		cache.SetPermissions(newPerms)
+
+		// Verify cache was invalidated
+		cache.mu.RLock()
+		if cache.token != nil {
+			t.Error("Expected token cache to be invalidated after SetPermissions")
+		}
+		cache.mu.RUnlock()
+
+		// Verify permissions were updated
+		got := cache.GetPermissions()
+		if got == nil {
+			t.Fatal("Expected permissions to be set")
+		}
+		if got.Contents != "write" {
+			t.Errorf("Expected Contents='write', got '%s'", got.Contents)
+		}
+	})
+
+	t.Run("NewTokenCache has nil permissions by default", func(t *testing.T) {
+		cache := NewTokenCache(50*time.Millisecond, fetchFunc)
+		if cache.GetPermissions() != nil {
+			t.Error("Expected nil permissions for default TokenCache")
+		}
+	})
 }
