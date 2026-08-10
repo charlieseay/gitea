@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -70,6 +71,30 @@ func (c *TokenCache) GetToken() (string, error) {
 		return "", err
 	}
 	return val.(string), nil
+}
+
+// parseSubgroups splits a Gitea group path into its subgroup components,
+// supporting nested subgroups (e.g., "parent/child/grandchild").
+func parseSubgroups(groupPath string) []string {
+	if groupPath == "" {
+		return nil
+	}
+	parts := make([]string, 0)
+	current := ""
+	for _, ch := range groupPath {
+		if ch == '/' {
+			if current != "" {
+				parts = append(parts, current)
+				current = ""
+			}
+		} else {
+			current += string(ch)
+		}
+	}
+	if current != "" {
+		parts = append(parts, current)
+	}
+	return parts
 }
 
 func main() {
