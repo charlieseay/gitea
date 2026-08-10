@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -70,6 +71,39 @@ func (c *TokenCache) GetToken() (string, error) {
 		return "", err
 	}
 	return val.(string), nil
+}
+
+// ParseSubgroups parses a Gitea organization path that may contain subgroups.
+// For example, "org/subgroup1/subgroup2/repo" returns the top-level org
+// and the full subgroup path.
+func ParseSubgroups(fullPath string) (org string, subgroups []string, repo string) {
+	parts := strings.Split(strings.Trim(fullPath, "/"), "/")
+	if len(parts) == 0 {
+		return "", nil, ""
+	}
+	if len(parts) == 1 {
+		return parts[0], nil, ""
+	}
+	org = parts[0]
+	repo = parts[len(parts)-1]
+	if len(parts) > 2 {
+		subgroups = parts[1 : len(parts)-1]
+	}
+	return org, subgroups, repo
+}
+
+// NormalizeSubgroupPath normalizes a subgroup path for Gitea API compatibility.
+// Gitea supports nested groups separated by slashes; this ensures proper encoding.
+func NormalizeSubgroupPath(path string) string {
+	parts := strings.Split(path, "/")
+	normalized := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			normalized = append(normalized, p)
+		}
+	}
+	return strings.Join(normalized, "/")
 }
 
 func main() {
