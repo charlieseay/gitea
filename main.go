@@ -72,5 +72,27 @@ func (c *TokenCache) GetToken() (string, error) {
 	return val.(string), nil
 }
 
+// ParseSubgroups parses a Gitea organization path that may contain subgroups.
+// For example, "org/subgroup1/subgroup2" returns ["org", "subgroup1", "subgroup2"].
+func ParseSubgroups(orgPath string) []string {
+	if orgPath == "" {
+		return []string{}
+	}
+	parts := []string{}
+	start := 0
+	for i := 0; i < len(orgPath); i++ {
+		if orgPath[i] == '/' {
+			if i > start {
+				parts = append(parts, orgPath[start:i])
+			}
+			start = i + 1
+		}
+	}
+	if start < len(orgPath) {
+		parts = append(parts, orgPath[start:])
+	}
+	return parts
+}
+
 func main() {
 }
