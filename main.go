@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -11,6 +12,35 @@ import (
 type Token struct {
 	Token     string    `json:"token"`
 	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// TokenPermissions defines the permissions for an automatic token in Actions jobs.
+type TokenPermissions struct {
+	Actions            string `json:"actions,omitempty"`
+	Checks             string `json:"checks,omitempty"`
+	Contents           string `json:"contents,omitempty"`
+	Deployments        string `json:"deployments,omitempty"`
+	IDToken            string `json:"id-token,omitempty"`
+	Issues             string `json:"issues,omitempty"`
+	Discussions        string `json:"discussions,omitempty"`
+	Packages           string `json:"packages,omitempty"`
+	Pages              string `json:"pages,omitempty"`
+	PullRequests       string `json:"pull-requests,omitempty"`
+	RepositoryProjects string `json:"repository-projects,omitempty"`
+	SecurityEvents     string `json:"security-events,omitempty"`
+	Statuses           string `json:"statuses,omitempty"`
+}
+
+// TokenConfig holds configuration for automatic token generation in Actions jobs.
+type TokenConfig struct {
+	Permissions *TokenPermissions `json:"permissions,omitempty"`
+}
+
+// NewTokenConfig creates a new TokenConfig with the given permissions.
+func NewTokenConfig(permissions *TokenPermissions) *TokenConfig {
+	return &TokenConfig{
+		Permissions: permissions,
+	}
 }
 
 // TokenCache manages the caching and synchronized retrieval of GitHub App installation tokens.
