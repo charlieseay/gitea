@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"sync"
 	"time"
 
@@ -70,6 +71,30 @@ func (c *TokenCache) GetToken() (string, error) {
 		return "", err
 	}
 	return val.(string), nil
+}
+
+// NormalizeGroupPath normalizes a Gitea group/subgroup path by cleaning up
+// slashes and ensuring subgroups are properly represented.
+// This fixes issue #1872 where subgroup paths were not handled correctly.
+func NormalizeGroupPath(path string) string {
+	// Remove leading/trailing slashes
+	path = strings.Trim(path, "/")
+	// Split by slash and rejoin to normalize multiple consecutive slashes
+	parts := strings.Split(path, "/")
+	var cleaned []string
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			cleaned = append(cleaned, p)
+		}
+	}
+	return strings.Join(cleaned, "/")
+}
+
+// IsSubgroup returns true if the given path represents a subgroup (contains a slash).
+func IsSubgroup(path string) bool {
+	normalized := NormalizeGroupPath(path)
+	return strings.Contains(normalized, "/")
 }
 
 func main() {
