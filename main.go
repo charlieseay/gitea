@@ -7,10 +7,28 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
+// Permissions represents the configurable permissions for a GitHub Actions automatic token.
+type Permissions struct {
+	Actions            string `json:"actions,omitempty"`
+	Checks             string `json:"checks,omitempty"`
+	Contents           string `json:"contents,omitempty"`
+	Deployments        string `json:"deployments,omitempty"`
+	IDToken            string `json:"id-token,omitempty"`
+	Issues             string `json:"issues,omitempty"`
+	Discussions        string `json:"discussions,omitempty"`
+	Packages           string `json:"packages,omitempty"`
+	Pages              string `json:"pages,omitempty"`
+	PullRequests       string `json:"pull-requests,omitempty"`
+	RepositoryProjects string `json:"repository-projects,omitempty"`
+	SecurityEvents     string `json:"security-events,omitempty"`
+	Statuses           string `json:"statuses,omitempty"`
+}
+
 // Token represents a GitHub App installation token.
 type Token struct {
-	Token     string    `json:"token"`
-	ExpiresAt time.Time `json:"expires_at"`
+	Token       string       `json:"token"`
+	ExpiresAt   time.Time    `json:"expires_at"`
+	Permissions *Permissions `json:"permissions,omitempty"`
 }
 
 // TokenCache manages the caching and synchronized retrieval of GitHub App installation tokens.
